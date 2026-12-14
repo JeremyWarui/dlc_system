@@ -128,6 +128,18 @@ export function status(m, s) {
   return 'Active';
 }
 export const STATUS_TONE = { Active: 'g', Dormant: 'a', Expired: 'r', Pending: 'w', Closed: 'n' };
+/* Revenue on an activity: what the unit reported, what Finance confirmed, and the figure to count.
+   revenueStatus: 'To verify' -> 'Verified' | 'Queried' -> 'Answered' -> back to Finance. */
+export const QUERY_REASONS = ['Amount differs from the ledger', 'Payment not found in the ledger', 'No receipt or proof of payment', 'Wrong MOU or activity', 'Not A-I-A revenue', 'Other'];
+export const verifiedOf = (a) => (a.revenueStatus === 'Verified' ? (a.verifiedRevenue ?? a.revenue ?? 0) : 0);
+export const revenueOf = (a) => (a.revenueStatus === 'Verified' && a.verifiedRevenue != null ? a.verifiedRevenue : a.revenue || 0);
+export const lastQuery = (a) => [...(a.revenueLog || [])].reverse().find((e) => e.kind === 'queried');
+export const queryAge = (a) => { const q = lastQuery(a); return q ? daysBetween(q.date) : 0; };
+export const overdueDays = (st) => Number(st.settings.queryOverdueDays ?? 7);
+/* Queries waiting on DLC or the unit (optionally one unit's). */
+export const openQueries = (st, unit) => st.activities.filter((a) => a.revenueStatus === 'Queried' && (!unit || a.unit === unit));
+export const ledgerToConfirm = (st) => (st.ledger || []).filter((e) => e.status === 'To confirm');
+
 /* Activities migrated from the old register as one lump sum per MOU. */
 export const isOpening = (a) => /^opening balance/i.test(a.title || '');
 export const HEALTH_COLOR = { 'On track': '#0F6B47', 'No recent activity: 90+ days': '#E0B44C', 'At risk: 6+ months': '#D99A20', 'Dormant: 12+ months': '#C62828', 'No dated activity': '#D0D5DD', 'Not yet signed': '#9C6B30' };
@@ -150,7 +162,7 @@ export function derive(st) {
   st.activities.forEach((a) => { (actBy[a.mouId] = actBy[a.mouId] || []).push(a); });
   const mous = st.mous.map((m) => {
     const acts = actBy[m.id] || [];
-    const revenue = acts.reduce((t, a) => t + (a.revenue || 0), 0);
+    const revenue = acts.reduce((t, a) => t + revenueOf(a), 0);
     const contribution = acts.reduce((t, a) => t + (a.contribution || 0), 0);
     const partner = P[m.partnerId] || { name: m.partnerId, scope: '', country: '' };
     const stt = status(m, s);
@@ -209,7 +221,7 @@ export function indicatorValue(code, st, D, fy = st.settings.fy, q = null) {
     case 'T2.3': return pct(new Set(done.filter(delivery).map((a) => a.mouId)).size, inForce.length) + '%';
     case 'T2.4': return D.mous.filter((m) => ['risk', 'dormant'].includes(m.health.key)).length;
     case 'T2.5': { const due = D.mous.filter((m) => m.renewal); return pct(due.filter((m) => m.renewalDecision).length, due.length) + '%'; }
-    case 'T2.6': return done.reduce((t, a) => t + (a.revenue || 0), 0);
+    case 'T2.6': return done.reduce((t, a) => t + revenueOf(a), 0);
     case 'T2.7': return done.reduce((t, a) => t + (a.extN || 0), 0);
     case 'T2.8': return done.filter((a) => a.format === 'Meeting / Engagement').length;
     case 'T2.9': return D.counts.pending;

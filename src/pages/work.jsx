@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useStore } from '../store.jsx';
-import { go, fdate, fmonth, kshs, num, thisMonth, monthOptions, todayISO, uid, periodOf, applicableStages, isOpening, greetName } from '../lib.js';
+import { go, fdate, fmonth, kshs, num, thisMonth, monthOptions, todayISO, uid, periodOf, applicableStages, isOpening, greetName, revenueOf, verifiedOf, openQueries, ledgerToConfirm, lastQuery, queryAge, overdueDays } from '../lib.js';
 import { Card, Header, Btn, Chip, Table, Two, Field, FormGrid, Actions, useForm, Note, Empty, Grid, Kpi, Dl, Row, Filter, Search, StageBar, FileDrop, Icon } from '../ui.jsx';
 import { statusChip } from './mou.jsx';
 import { NoAccess } from './common.jsx';
+import { RevenueCard, RevChip } from './finance.jsx';
 
 /* ------------------------------------------------------------ DLC home: the work queue */
 export function DLCHome() {
@@ -17,6 +18,8 @@ export function DLCHome() {
   const stuck = D.mous.filter((x) => x.status === 'Pending').sort((a, b) => (b.daysAtStage || 0) - (a.daysAtStage || 0)).slice(0, 5);
   const renew = D.mous.filter((x) => x.renewal && !x.renewalDecision).sort((a, b) => a.renewal.days - b.renewal.days).slice(0, 6);
   const contrib = st.activities.filter((a) => a.contribStatus === 'To check');
+  const queries = openQueries(st).sort((a, b) => queryAge(b) - queryAge(a));
+  const ledger = ledgerToConfirm(st);
   const expected = D.mous.filter((x) => x.status === 'Active' || x.status === 'Dormant').length;
   return (
     <>
@@ -40,11 +43,14 @@ export function DLCHome() {
           </Card>
         </div>
         <div className="stack">
-          <Card title="Requests">
+          <Card title="Needs attention">
             {reopen.map((r) => <Row key={r.id}><Two t={`${r.unit}: reopen ${r.quarter}`} s={r.reason.slice(0, 70)} /><Btn small to={`/reopen/${r.id}`}>Review</Btn></Row>)}
             {interest.map((i) => <Row key={i.id}><Two t={i.partner} s={`Suggested by ${i.unit}`} /><Btn small to={`/interest/${i.id}`}>Review</Btn></Row>)}
+            {queries.slice(0, 4).map((a) => { const d = queryAge(a); return <Row key={a.id}><Two t={<span>Finance query: {kshs(a.revenue)}{d > overdueDays(st) && <Chip tone="r">{d} days</Chip>}</span>} s={`${a.unit} · ${lastQuery(a)?.reason || ''}`} /><Btn small to={`/activities/${a.id}/answer`}>Answer</Btn></Row>; })}
+            {ledger.map((e) => <Row key={e.id}><Two t={`Ledger revenue to confirm: ${kshs(e.amount)}`} s={`${e.mouId} · recorded by Finance`} /><Btn small to={`/ledger/${e.id}`}>Confirm</Btn></Row>)}
             {contrib.slice(0, 3).map((a) => <Row key={a.id}><Two t={`Check contribution: ${kshs(a.contribution)}`} s={a.title.slice(0, 60)} /><Btn small to={`/contributions/${a.id}`}>Check</Btn></Row>)}
-            {!reopen.length && !interest.length && !contrib.length && <span className="mut">No requests waiting.</span>}
+            {queries.length > 4 && <a href="#/revenue-queries" className="link-strong text-sm">All {queries.length} Finance queries</a>}
+            {!reopen.length && !interest.length && !contrib.length && !queries.length && !ledger.length && <span className="mut">No requests waiting.</span>}
           </Card>
           <Card title="Comments from management" right={<a href="#/comments">All</a>}>
             {noReply.length ? noReply.map((c) => <Row key={c.id}><Two t={`${c.author} on ${c.mouId}`} s={c.text.slice(0, 80)} /><Btn small to={`/mou/${c.mouId}/comments`}>Reply</Btn></Row>) : <span className="mut">All answered.</span>}
@@ -129,19 +135,18 @@ export function ActivityDetail({ params }) {
         <Chip tone={a.status === 'Completed' ? 'g' : 'b'}>{a.status}</Chip>
         {canEdit && <Btn to={`/activities/${a.id}/edit`}>Edit</Btn>}
         {canEdit && <Btn to={`/mou/${m.id}/do/upload?act=${a.id}`} icon="upload">Add evidence</Btn>}
-        {user.role === 'finance' && a.revenueStatus && <Btn kind="p" to={`/finance/${a.id}`}>Verify revenue</Btn>}
         {user.role === 'dlc' && a.contribution > 0 && <Btn kind="p" to={`/contributions/${a.id}`}>Check contribution</Btn>}
       </Header>
       <div className="split">
         <Card title="Details"><Dl items={[['Date', fdate(a.date) + (a.end ? ' – ' + fdate(a.end) : '')], ['Quarter', periodOf(a.date) || 'Not dated'], ['Format', a.format], ['Area', a.area], ['Venue', a.venue], ['Officer', a.officer], ['KSG participants', a.ksgN], ['External participants', a.extN], ['From workplan', a.workplan ? 'Yes' : 'No'], ['Outcome and remarks', a.outcome]]} /></Card>
         <div className="stack">
           <Card title="Value to KSG">
-            <Row><span>Revenue (A-I-A)</span><b>{kshs(a.revenue)}</b></Row>
-            {a.revenueStatus && <Row><span>Finance</span><Chip tone={a.revenueStatus === 'Verified' ? 'g' : a.revenueStatus === 'Queried' ? 'r' : 'a'}>{a.revenueStatus}</Chip></Row>}
+            <Row><span>Revenue (A-I-A)</span><b>{kshs(revenueOf(a))}</b></Row>
             <Row><span>Partner contribution</span><b>{kshs(a.contribution)}</b></Row>
             {a.contribStatus && <Row><span>DLC check</span><Chip tone={a.contribStatus === 'Checked' ? 'g' : 'a'}>{a.contribStatus}</Chip></Row>}
             <Row><span>Non-cash value</span><span>{a.valueType || '—'}</span></Row>
           </Card>
+          <RevenueCard a={a} />
           <Card title="Evidence">{docs.length ? docs.map((d) => <Row key={d.id}><span className="hstack"><Icon k="file" s={16} />{d.name}</span><span className="mut">{fdate(d.date)}</span></Row>) : <span className="mut">No evidence attached.</span>}</Card>
         </div>
       </div>
@@ -329,52 +334,17 @@ export function LegalReview({ params }) {
 }
 
 /* ------------------------------------------------------------ Finance verifies revenue; DLC checks contributions */
-export function FinanceCheck() {
-  const { st } = useStore();
-  const list = st.activities.filter((a) => a.revenueStatus === 'To verify' || a.revenueStatus === 'Queried');
-  return (
-    <>
-      <Header title="Revenue to verify" sub={`${list.length} activities · ${kshs(list.reduce((t, a) => t + a.revenue, 0))} reported by units and DLC`} />
-      <Note>Confirm each figure against the receipt or ledger. Only verified revenue counts in reports to management as confirmed A-I-A.</Note>
-      <Card><Table minw={900} headers={['Activity', 'MOU', 'Unit', 'Date', '>Reported (Kshs)', 'Status', '']} rows={list.map((a) => [<a href={`#/activities/${a.id}`}>{a.title.slice(0, 60)}</a>, a.mouId, a.unit, fdate(a.date), num(a.revenue), <Chip tone={a.revenueStatus === 'Queried' ? 'r' : 'a'}>{a.revenueStatus}</Chip>, <Btn small kind="p" to={`/finance/${a.id}`}>Verify</Btn>])} empty="Nothing waiting. Well done." /></Card>
-    </>
-  );
-}
-export function RevenueVerify({ params }) {
-  const { st, D, user, update } = useStore();
-  const a = st.activities.find((x) => x.id === params.id);
-  const [f, set] = useForm({ outcome: 'Verified', amount: a?.revenue || 0, receipt: '', note: '' });
-  if (!a) return <Card><Empty title="Not found" /></Card>;
-  const m = D.mous.find((x) => x.id === a.mouId);
-  const save = () => { update((s) => { const x = s.activities.find((y) => y.id === a.id); x.revenueStatus = f.outcome; x.revenue = Number(f.amount) || 0; x.financeNote = [f.receipt && `Receipt ${f.receipt}`, f.note].filter(Boolean).join(' · '); x.verifiedBy = user.name; }, `Finance ${f.outcome.toLowerCase()} revenue on ${a.id}`, f.outcome === 'Verified' ? 'Revenue verified' : 'Queried: DLC will follow up'); go('/finance'); };
-  return (
-    <>
-      <Header title="Verify revenue" crumb={['Revenue to verify', '/finance']} sub={`${a.title} · ${m.partner.short || m.partner.name}`} />
-      <div className="split">
-        <Card className="formcard">
-          <FormGrid>
-            <Field label="Outcome" k="outcome" type="radio" span={2} opts={[['Verified', 'Matches the ledger'], ['Queried', 'Query it']]} f={f} set={set} />
-            <Field label="Confirmed amount (Kshs)" k="amount" type="number" f={f} set={set} hint={`Reported: ${kshs(a.revenue)}`} />
-            <Field label="Receipt or ledger reference" k="receipt" f={f} set={set} />
-            <Field label="Note" k="note" type="textarea" span={2} f={f} set={set} />
-          </FormGrid>
-          <Actions><Btn to="/finance">Cancel</Btn><Btn kind="p" onClick={save}>Save</Btn></Actions>
-        </Card>
-        <Card title="Activity"><Dl n={1} items={[['MOU', `${m.id} · ${m.partner.name}`], ['Unit', a.unit], ['Date', fdate(a.date)], ['Format', a.format], ['Participants', `${a.ksgN} KSG · ${a.extN} external`], ['Outcome', a.outcome]]} /></Card>
-      </div>
-    </>
-  );
-}
 export function VerifiedRevenue() {
   const { st, D } = useStore();
   const list = st.activities.filter((a) => a.revenueStatus === 'Verified');
-  const byMou = {}; list.forEach((a) => { byMou[a.mouId] = (byMou[a.mouId] || 0) + a.revenue; });
-  const total = list.reduce((t, a) => t + a.revenue, 0);
-  const all = st.activities.reduce((t, a) => t + a.revenue, 0);
+  const byMou = {}; list.forEach((a) => { byMou[a.mouId] = (byMou[a.mouId] || 0) + verifiedOf(a); });
+  const total = list.reduce((t, a) => t + verifiedOf(a), 0);
+  const all = st.activities.reduce((t, a) => t + revenueOf(a), 0);
+  const underQuery = st.activities.filter((a) => a.revenueStatus === 'Queried' || a.revenueStatus === 'Answered').reduce((t, a) => t + (a.revenue || 0), 0);
   return (
     <>
       <Header title="Verified revenue" sub={`${kshs(total)} verified of ${kshs(all)} reported`}><Btn to="/reports" icon="print">Reports</Btn></Header>
-      <Grid n={3}><Kpi label="Verified" value={kshs(total)} /><Kpi label="Still to verify" value={kshs(all - total)} to="/finance" /><Kpi label="MOUs with verified revenue" value={Object.keys(byMou).length} /></Grid>
+      <Grid n={4}><Kpi label="Verified" value={kshs(total)} /><Kpi label="Under query" value={kshs(underQuery)} to="/finance" /><Kpi label="Not yet checked" value={kshs(Math.max(0, all - total - underQuery))} to="/finance" /><Kpi label="MOUs with verified revenue" value={Object.keys(byMou).length} /></Grid>
       <Card title="By MOU"><Table minw={700} headers={['MOU', 'Partner', '>Verified (Kshs)']} rows={Object.entries(byMou).sort((a, b) => b[1] - a[1]).map(([id, v]) => [<a href={`#/mou/${id}`}>{id}</a>, D.mous.find((m) => m.id === id)?.partner.name, num(v)])} /></Card>
     </>
   );

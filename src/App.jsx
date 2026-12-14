@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 
 function Redirect({ to }) { useEffect(() => { go(to); }, [to]); return null; }
 import { useStore } from './store.jsx';
-import { useRoute, matchRoute, go, ROLES, dueUpdates } from './lib.js';
+import { useRoute, matchRoute, go, ROLES, dueUpdates, openQueries, queryAge, overdueDays, ledgerToConfirm } from './lib.js';
 import { Icon } from './ui.jsx';
 import { notificationsFor, searchAll } from './pages/common.jsx';
 import * as C from './pages/common.jsx';
@@ -12,12 +12,13 @@ import * as W from './pages/work.jsx';
 import * as P from './pages/partners.jsx';
 import * as R from './pages/reports.jsx';
 import * as X from './pages/admin.jsx';
+import * as F from './pages/finance.jsx';
 
 /* Sidebar per role: [path, label, icon, badgeKey] */
 const NAV = {
   // entries starting with '§' are section headings
-  dlc: [['§', 'Overview'], ['/home', 'Home', 'home'], ['/dashboard', 'Dashboard', 'chart'], ['§', 'Work'], ['/updates', 'Monthly updates', 'doc', 'updates'], ['/interest', 'Partnership interest', 'spark', 'interest'], ['/comments', 'Comments', 'chat', 'comments'], ['/stages', 'Stage tracker', 'steps'], ['§', 'Records'], ['/register', 'MOU register', 'list'], ['/partners', 'Partners', 'users'], ['/activities', 'Activities', 'plus'], ['§', 'Reporting'], ['/reports', 'Reports', 'file'], ['/indicators', 'Indicators', 'target']],
-  unit: [['/unit-dashboard', 'Dashboard', 'chart'], ['/home', 'My MOUs', 'list'], ['/updates/new', 'Monthly update', 'doc', 'due'], ['/activities/new', 'Log an activity', 'plus'], ['/my-activities', 'My activities', 'check'], ['/my-documents', 'Documents', 'file'], ['/comments', 'Comments from DLC', 'chat'], ['/suggest', 'Suggest a partner', 'spark'], ['/reports/unit', 'Unit report', 'print']],
+  dlc: [['§', 'Overview'], ['/home', 'Home', 'home'], ['/dashboard', 'Dashboard', 'chart'], ['§', 'Work'], ['/updates', 'Monthly updates', 'doc', 'updates'], ['/interest', 'Partnership interest', 'spark', 'interest'], ['/comments', 'Comments', 'chat', 'comments'], ['/stages', 'Stage tracker', 'steps'], ['/revenue-queries', 'Finance queries', 'coins', 'queries'], ['§', 'Records'], ['/register', 'MOU register', 'list'], ['/partners', 'Partners', 'users'], ['/activities', 'Activities', 'plus'], ['§', 'Reporting'], ['/reports', 'Reports', 'file'], ['/indicators', 'Indicators', 'target']],
+  unit: [['/unit-dashboard', 'Dashboard', 'chart'], ['/home', 'My MOUs', 'list'], ['/updates/new', 'Monthly update', 'doc', 'due'], ['/activities/new', 'Log an activity', 'plus'], ['/my-activities', 'My activities', 'check'], ['/revenue-queries', 'Finance queries', 'coins', 'queries'], ['/my-documents', 'Documents', 'file'], ['/comments', 'Comments from DLC', 'chat'], ['/suggest', 'Suggest a partner', 'spark'], ['/reports/unit', 'Unit report', 'print']],
   legal: [['/legal', 'My plate', 'home', 'legal'], ['/dashboard', 'Dashboard', 'chart'], ['/register', 'MOU register', 'list'], ['/partners', 'Partners', 'users']],
   finance: [['/finance', 'Revenue to verify', 'coins', 'finance'], ['/finance/verified', 'Verified revenue', 'target'], ['/dashboard', 'Dashboard', 'chart'], ['/register', 'MOU register', 'list'], ['/reports', 'Reports', 'file']],
   mgmt: [['/dashboard', 'Dashboard', 'chart'], ['/register', 'MOU register', 'list'], ['/partners', 'Partners', 'users'], ['/reports', 'Reports', 'file'], ['/indicators', 'Indicators', 'target'], ['/comments', 'My comments', 'chat']],
@@ -49,6 +50,9 @@ const ROUTES = [
   ['/suggest', U.SuggestPartner, ['unit']],
   ['/activities', W.Activities, ['dlc', 'admin', 'finance', 'mgmt', 'sdaa']],
   ['/activities/new', U.ActivityForm, ['dlc', 'unit']],
+  ['/activities/:id/answer', F.AnswerQuery, ['dlc', 'unit']],
+  ['/revenue-queries', F.RevenueQueries, ['dlc', 'admin', 'unit']],
+  ['/ledger/:id', F.LedgerConfirm, ['dlc']],
   ['/activities/:id', W.ActivityDetail],
   ['/activities/:id/edit', U.ActivityForm, ['dlc', 'unit']],
   ['/updates', W.PeriodUpdates, ['dlc', 'admin']],
@@ -76,9 +80,10 @@ const ROUTES = [
   ['/indicators', R.Indicators],
   ['/legal', W.LegalHome, ['legal', 'dlc', 'admin']],
   ['/legal/:id', W.LegalReview, ['legal', 'dlc', 'admin']],
-  ['/finance', W.FinanceCheck, ['finance', 'dlc', 'admin']],
+  ['/finance', F.FinanceCheck, ['finance', 'dlc', 'admin']],
+  ['/finance/record', F.RecordRevenue, ['finance']],
   ['/finance/verified', W.VerifiedRevenue, ['finance', 'dlc', 'admin', 'mgmt', 'sdaa']],
-  ['/finance/:id', W.RevenueVerify, ['finance']],
+  ['/finance/:id', F.RevenueVerify, ['finance']],
   ['/contributions/:id', W.ContributionCheck, ['dlc', 'admin']],
   ['/admin', X.AdminSetup, ['admin']],
   ['/admin/users', X.Users, ['admin']],
@@ -151,14 +156,15 @@ function Shell({ children, path }) {
     updates: st.updates.filter((u) => u.status === 'Submitted' && !u.reviewed).length + st.reopen.filter((r) => r.status === 'Pending').length,
     comments: st.comments.filter((c) => c.replies.length === 0).length,
     legal: D.mous.filter((m) => m.stage === 'S4' && m.status === 'Pending').length,
-    finance: st.activities.filter((a) => a.revenueStatus === 'To verify').length,
+    finance: st.activities.filter((a) => a.revenueStatus === 'To verify' || a.revenueStatus === 'Answered').length,
+    queries: openQueries(st, user.role === 'unit' ? user.unit : undefined).length + (user.role === 'dlc' ? ledgerToConfirm(st).length : 0),
   };
   // red only when something is overdue: last month's unit updates past the due day
   const today = new Date();
   const prev = new Date(today.getFullYear(), today.getMonth() - 1, 1);
   const prevMonth = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
   const overdue = user.role === 'unit' && today.getDate() > Number(st.settings.updateDueDay || 5) && dueUpdates(st, D, user.unit, prevMonth).some((x) => !x.update || x.update.status === 'Draft');
-  const hot = { due: overdue };
+  const hot = { due: overdue, queries: openQueries(st, user.role === 'unit' ? user.unit : undefined).some((a) => queryAge(a) > overdueDays(st)) };
   const initials = user.name.replace(/\(.*\)/, '').replace(/^(Mr|Ms|Mrs|Dr|Prof)\.?\s+/, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const label = user.role === 'unit' ? `Implementing unit · ${user.unit}` : user.role === 'dlc' && user.id === 'u2' ? 'Director, DLC' : ROLES[user.role];
   return (

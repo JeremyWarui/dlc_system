@@ -8,9 +8,9 @@ const QUARTERS = ['Q1 FY 2026/27', 'Q2 FY 2026/27', 'Q3 FY 2026/27', 'Q4 FY 2026
 export function AdminSetup() {
   const { st, update, D } = useStore();
   const s = st.settings;
-  const [f, set] = useForm({ ...s });
+  const [f, set] = useForm({ queryOverdueDays: 7, ...s });
   const [closed, setClosed] = useState(s.closedQuarters);
-  const save = () => update((x) => { Object.assign(x.settings, f, { closedQuarters: closed, renewalWindow: Number(f.renewalWindow), noRecent: Number(f.noRecent), atRisk: Number(f.atRisk), dormant: Number(f.dormant), updateDueDay: Number(f.updateDueDay) }); }, 'Updated year set-up', 'Settings saved');
+  const save = () => update((x) => { Object.assign(x.settings, f, { closedQuarters: closed, renewalWindow: Number(f.renewalWindow), noRecent: Number(f.noRecent), atRisk: Number(f.atRisk), dormant: Number(f.dormant), updateDueDay: Number(f.updateDueDay), queryOverdueDays: Number(f.queryOverdueDays) || 7 }); }, 'Updated year set-up', 'Settings saved');
   return (
     <>
       <Header title="Year set-up" sub="The DLC administrator sets the reporting year, closes quarters and sets the thresholds the system uses." />
@@ -20,6 +20,7 @@ export function AdminSetup() {
           <Field label="Reporting financial year" k="fy" type="select" opts={['FY 2025/26', 'FY 2026/27', 'FY 2027/28']} f={f} set={set} />
           <Field label="Current quarter" k="quarter" type="select" opts={['Q1', 'Q2', 'Q3', 'Q4']} f={f} set={set} />
           <Field label="Monthly updates due by day" k="updateDueDay" type="number" f={f} set={set} hint="Of the following month" />
+          <Field label="Finance queries overdue after (days)" k="queryOverdueDays" type="number" f={f} set={set} hint="An unanswered query turns red for DLC and the unit" />
           <Field label="Director, DLC (on reports)" k="directorName" f={f} set={set} />
         </FormGrid>
       </Card>

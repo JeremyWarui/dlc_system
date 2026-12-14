@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useStore } from '../store.jsx';
-import { go, fdate, fmonth, kshs, num, thisMonth, monthOptions, dueUpdates, unitMous, periodOf, todayISO, uid, can, HEALTH_COLOR, HEALTH_ORDER, isOpening, amt, short, greetName } from '../lib.js';
+import { go, fdate, fmonth, kshs, num, thisMonth, monthOptions, dueUpdates, unitMous, periodOf, todayISO, uid, can, HEALTH_COLOR, HEALTH_ORDER, isOpening, amt, short, greetName, openQueries, lastQuery, queryAge, revenueOf } from '../lib.js';
 import { Card, Header, Btn, Chip, Table, Two, Field, FormGrid, Actions, useForm, Note, Empty, Grid, Kpi, KpiBand, FileDrop, Donut, HBars, Row, Filter, Icon, COUNTRIES } from '../ui.jsx';
 import { statusChip } from './mou.jsx';
 import { NoAccess } from './common.jsx';
@@ -8,18 +8,41 @@ import { NoAccess } from './common.jsx';
 const locked = (st, user, iso, reopenedFlag) => user.role === 'unit' && iso && st.settings.closedQuarters.includes(periodOf(iso)) && !reopenedFlag;
 
 /* ------------------------------------------------------------ unit home */
+/* Things waiting on the person, one row each, with its own urgency and button. */
+export function AttentionCard({ items, title = 'Needs your attention' }) {
+  return (
+    <Card title={title} right={items.length ? <span className="mut">{items.length} item{items.length > 1 ? 's' : ''}</span> : null}>
+      {items.length ? items.map((x) => (
+        <Row key={x.key}><Two t={<span className="hstack">{x.t}{x.chip && <Chip tone={x.chip[0]}>{x.chip[1]}</Chip>}</span>} s={x.s} /><Btn small kind={x.main ? 'p' : undefined} to={x.to}>{x.btn}</Btn></Row>
+      )) : <span className="mut">Nothing needs you right now.</span>}
+    </Card>
+  );
+}
+
 export function UnitHome() {
   const { D, st, user } = useStore();
   const mine = unitMous(D, user.unit);
   const due = dueUpdates(st, D, user.unit);
   const pending = due.filter((x) => !x.update || x.update.status === 'Draft');
   const myActs = st.activities.filter((a) => mine.some((m) => m.id === a.mouId) && a.unit === user.unit);
+  const queries = openQueries(st, user.unit);
+  // one card for everything waiting on the unit, most urgent first
+  const docs = new Set(st.documents.filter((d) => d.activityId).map((d) => d.activityId));
+  const noEvidence = myActs.filter((a) => a.status === 'Completed' && !isOpening(a) && !docs.has(a.id) && !a.evidence).length;
+  const shared = st.comments.filter((c) => c.sharedWithUnit && mine.some((m) => m.id === c.mouId));
+  const od = Number(st.settings.queryOverdueDays ?? 7);
+  const attention = [
+    ...queries.map((a) => { const d = queryAge(a); return { key: a.id, t: `Finance query: ${kshs(a.revenue)}`, s: `${a.title.length > 60 ? a.title.slice(0, 58).trim() + '…' : a.title} · ${lastQuery(a)?.reason || ''}`, chip: d > od ? ['r', `${d} days`] : ['a', d ? `${d} day${d > 1 ? 's' : ''}` : 'Today'], to: `/activities/${a.id}/answer`, btn: 'Answer', main: true, rank: d > od ? 0 : 1 }; }),
+    pending.length && { key: 'due', t: `${pending.length} monthly update${pending.length > 1 ? 's' : ''} due for ${fmonth(thisMonth())}`, s: `By the ${st.settings.updateDueDay}th of next month · one per MOU`, chip: ['a', 'Due'], to: '/updates/new', btn: 'Write updates', rank: 2 },
+    noEvidence && { key: 'ev', t: `${noEvidence} completed activit${noEvidence > 1 ? 'ies need' : 'y needs'} evidence`, s: 'A report, attendance list or photos', to: '/my-activities', btn: 'Show them', rank: 3 },
+    shared.length && { key: 'cm', t: `${shared.length} comment${shared.length > 1 ? 's' : ''} from DLC`, s: shared[0].text.length > 72 ? shared[0].text.slice(0, 70).trim() + '…' : shared[0].text, to: '/comments', btn: 'Read', rank: 4 },
+  ].filter(Boolean).sort((a, b) => a.rank - b.rank);
   return (
     <>
       <Header title={`Good day, ${greetName(user.name)}`} sub={`${mine.length} MOUs you work on · ${fmonth(thisMonth())} updates: ${due.length - pending.length} of ${due.length} submitted`}>
         <Btn to="/activities/new" icon="plus">Log an activity</Btn><Btn kind="p" to="/updates/new" icon="doc">Write monthly update</Btn>
       </Header>
-      {pending.length > 0 && <Note tone="a" label="Due">{pending.length} monthly update{pending.length > 1 ? 's are' : ' is'} due for {fmonth(thisMonth())} by the {st.settings.updateDueDay}th of next month. Write one per MOU; DLC consolidates them into the monthly and quarterly reports.</Note>}
+      <AttentionCard items={attention} />
       <Grid n={4}>
         <Kpi label="MOUs I work on" value={mine.length} to="/register" />
         <Kpi label="Updates due this month" value={pending.length} to="/updates/new" color={pending.length ? '#8A5A00' : undefined} />
@@ -114,7 +137,8 @@ export function ActivityForm({ params, query }) {
   const existing = params?.id ? st.activities.find((a) => a.id === params.id) : null;
   const mine = user.role === 'unit' ? unitMous(D, user.unit) : D.mous;
   const list = mine.filter((m) => m.isSigned);
-  const [f, set] = useForm(existing ? { ...existing } : { mouId: query.mou || '', title: '', status: 'Completed', date: todayISO(), end: '', workplan: false, format: '', area: '', venue: '', officer: user.name, ksgN: '', extN: '', revenue: '', contribution: '', valueType: '', valuation: '', valueDesc: '', outcome: '' });
+  const led = !existing && query.ledger ? (st.ledger || []).find((e) => e.id === query.ledger && e.status === 'To confirm') : null;
+  const [f, set] = useForm(existing ? { ...existing } : { mouId: query.mou || '', title: '', status: 'Completed', date: led?.date || todayISO(), end: '', workplan: false, format: '', area: '', venue: '', officer: user.name, ksgN: '', extN: '', revenue: led ? String(led.amount) : '', contribution: '', valueType: '', valuation: '', valueDesc: '', outcome: '' });
   const [files, setFiles] = useState([]);
   if (existing && locked(st, user, existing.date, existing.reopened)) {
     return <><Header title="This activity is locked" crumb={['My activities', '/my-activities']} sub={`${periodOf(existing.date)} has closed.`} /><Note tone="a">Units cannot change activities after their quarter closes. Ask DLC to reopen it.</Note><div><Btn kind="p" to={`/reopen/new?act=${existing.id}`}>Ask DLC to reopen</Btn></div></>;
@@ -126,8 +150,21 @@ export function ActivityForm({ params, query }) {
       const rec = { ...f, ksgN: Number(f.ksgN) || 0, extN: Number(f.extN) || 0, revenue: Number(f.revenue) || 0, contribution: Number(f.contribution) || 0, unit: existing?.unit || (user.role === 'unit' ? user.unit : 'DLC') };
       rec.revenueStatus = rec.revenue ? (existing?.revenue === rec.revenue && existing?.revenueStatus) || 'To verify' : '';
       rec.contribStatus = rec.contribution ? (existing?.contribution === rec.contribution && existing?.contribStatus) || 'To check' : '';
-      if (existing) Object.assign(s.activities.find((a) => a.id === existing.id), rec);
-      else { id = 'ACT-' + String(Math.max(0, ...s.activities.map((a) => Number(a.id.slice(4)) || 0)) + 1).padStart(4, '0'); s.activities.push({ id, ...rec }); }
+      if (existing) {
+        const x = s.activities.find((a) => a.id === existing.id);
+        if (rec.revenue !== (existing.revenue || 0) && (existing.revenue || rec.revenue)) rec.revenueLog = [...(existing.revenueLog || (existing.revenueStatus ? [{ kind: 'reported', date: existing.date, by: existing.officer || existing.unit, amount: existing.revenue }] : [])), { kind: existing.revenue ? 'corrected' : 'reported', date: todayISO(), by: user.name, amount: rec.revenue, note: existing.revenue ? `Was ${kshs(existing.revenue)}` : undefined }];
+        Object.assign(x, rec);
+      } else {
+        id = 'ACT-' + String(Math.max(0, ...s.activities.map((a) => Number(a.id.slice(4)) || 0)) + 1).padStart(4, '0');
+        if (rec.revenue) rec.revenueLog = [{ kind: 'reported', date: rec.date || todayISO(), by: user.name, amount: rec.revenue }];
+        if (led) {
+          const e = s.ledger.find((x) => x.id === led.id);
+          rec.revenueLog = [{ kind: 'ledger', date: e.date, by: e.by, amount: e.amount, receipt: e.receipt, note: e.note }, { kind: 'verified', date: todayISO(), by: `${user.name} (from the ledger)`, amount: e.amount }];
+          rec.revenueStatus = 'Verified'; rec.verifiedRevenue = e.amount; rec.verifiedBy = e.by;
+          e.status = 'Linked'; e.activityId = id;
+        }
+        s.activities.push({ id, ...rec });
+      }
       const mo = s.mous.find((x) => x.id === f.mouId);
       if (rec.status === 'Completed' && rec.date && (!mo.lastActivity || rec.date > mo.lastActivity)) mo.lastActivity = rec.date;
       files.forEach((fl) => s.documents.push({ id: uid('DOC'), mouId: f.mouId, activityId: id, name: fl.name, kind: 'Activity evidence', by: user.name, date: todayISO(), size: fl.size }));
@@ -138,6 +175,7 @@ export function ActivityForm({ params, query }) {
   return (
     <>
       <Header title={existing ? 'Edit activity' : 'Log an activity'} crumb={user.role === 'unit' ? ['My activities', '/my-activities'] : ['Activities', '/activities']} sub="Revenue goes to Finance to verify. DLC checks partner contributions." />
+      {led && <Note tone="b" label="From the ledger">Finance recorded {kshs(led.amount)} received on {fdate(led.date)}{led.receipt ? ` (ref ${led.receipt})` : ''}. Saving this activity marks that revenue as verified.</Note>}
       {willLock && <Note tone="a">This date falls in {periodOf(f.date)}, which has closed. Units need DLC to reopen the quarter first.</Note>}
       <Card title="What happened" className="formcard">
         <FormGrid>

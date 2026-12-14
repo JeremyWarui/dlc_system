@@ -420,3 +420,15 @@ td a:not(.btn):hover { text-decoration: underline; }
 .kpiband { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
 .kpiband.dense { grid-template-columns: repeat(var(--n2), minmax(0, 1fr)); }
 @media (max-width: 1100px) { .kpiband { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) !important; } }
+
+/* revenue history on an activity */
+.revlog { list-style: none; margin: 0; padding: 0 0 0 var(--s-4); border-left: 2px solid var(--brd); display: flex; flex-direction: column; gap: var(--s-3); }
+.revlog li { position: relative; font-size: var(--t-sm); display: flex; flex-direction: column; gap: 2px; }
+.revlog li::before { content: ''; position: absolute; left: calc(-1 * var(--s-4) - 6px); top: 4px; width: 10px; height: 10px; border-radius: var(--r-pill); background: #fff; border: 2px solid var(--brd-strong); }
+.revlog li.revlog-verified::before { border-color: var(--g); background: var(--g); }
+.revlog li.revlog-queried::before { border-color: var(--red); background: var(--red); }
+.revlog li.revlog-answered::before, .revlog li.revlog-ledger::before { border-color: var(--focus); }
+.revlog-h { display: flex; justify-content: space-between; gap: var(--s-3); }
+.revlog-r { color: var(--red); font-weight: 500; }
+.revlog-d summary { cursor: pointer; font-size: var(--t-sm); font-weight: 600; color: var(--mut); margin-bottom: var(--s-3); }
+.row .two .hstack { flex-wrap: wrap; row-gap: var(--s-1); }

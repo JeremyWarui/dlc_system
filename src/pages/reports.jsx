@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../store.jsx';
-import { go, fdate, fmonth, kshs, num, short, pct, thisMonth, monthOptions, monthsOfQuarter, fyOf, quarterOf, periodOf, unitMous, indicatorValue, indicatorStatus, STATUS_COLOR, HEALTH_COLOR, todayISO, daysBetween } from '../lib.js';
+import { go, fdate, fmonth, kshs, num, short, pct, thisMonth, monthOptions, monthsOfQuarter, fyOf, quarterOf, periodOf, unitMous, indicatorValue, indicatorStatus, STATUS_COLOR, HEALTH_COLOR, todayISO, daysBetween, verifiedOf, revenueOf } from '../lib.js';
+const underQ = (a) => a.revenueStatus === 'Queried' || a.revenueStatus === 'Answered';
 import { Card, Header, Btn, Chip, Table, Two, Grid, KpiBand, Donut, HBars, Columns, WorldMap, Filter, Note, Row, Print, Empty } from '../ui.jsx';
 import { statusChip } from './mou.jsx';
 import { NoAccess } from './common.jsx';
@@ -231,7 +232,7 @@ export function QuarterlyReport({ query }) {
       <Sec n={4}>Activities</Sec>
       <RTable headers={['Activity', 'MOU', 'Unit', 'Date', 'Participants', 'Revenue (Kshs)']} rows={acts.map((a) => [a.title, a.mouId, a.unit, fdate(a.date), a.ksgN + a.extN, a.revenue ? num(a.revenue) : '—'])} />
       <Sec n={5}>Value to KSG</Sec>
-      <RTable headers={['Measure', 'In the period', 'To date']} rows={[['Revenue to KSG, A-I-A (Kshs)', num(acts.reduce((t, a) => t + a.revenue, 0)), num(D.revenue)], ['Of which verified by Finance (Kshs)', num(acts.filter((a) => a.revenueStatus === 'Verified').reduce((t, a) => t + a.revenue, 0)), num(st.activities.filter((a) => a.revenueStatus === 'Verified').reduce((t, a) => t + a.revenue, 0))], ['Partner contribution (Kshs)', num(acts.reduce((t, a) => t + a.contribution, 0)), num(D.contribution)], ['External participants reached', num(acts.reduce((t, a) => t + a.extN, 0)), num(st.activities.reduce((t, a) => t + a.extN, 0))]]} />
+      <RTable headers={['Measure', 'In the period', 'To date']} rows={[['Revenue to KSG, A-I-A (Kshs)', num(acts.reduce((t, a) => t + revenueOf(a), 0)), num(D.revenue)], ['Of which verified by Finance (Kshs)', num(acts.reduce((t, a) => t + verifiedOf(a), 0)), num(st.activities.reduce((t, a) => t + verifiedOf(a), 0))], ['Of which under Finance query (Kshs)', num(acts.filter(underQ).reduce((t, a) => t + (a.revenue || 0), 0)), num(st.activities.filter(underQ).reduce((t, a) => t + (a.revenue || 0), 0))], ['Partner contribution (Kshs)', num(acts.reduce((t, a) => t + a.contribution, 0)), num(D.contribution)], ['External participants reached', num(acts.reduce((t, a) => t + a.extN, 0)), num(st.activities.reduce((t, a) => t + a.extN, 0))]]} />
       <Sec n={6}>Indicators</Sec>
       <RTable headers={['Code', 'Indicator', 'Target', 'Result', 'Status']} rows={st.indicators.filter((i) => i.active).map((i) => { const v = indicatorValue(i.code, st, D, fy, q === 'Full year' ? null : q); const s = indicatorStatus(i, v); return [i.code, i.name, i.target || '—', typeof v === 'number' && v > 9999 ? num(v) : v, s.label]; })} />
       <div className="pagebreak" />

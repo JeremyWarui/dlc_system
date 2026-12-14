@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useStore } from '../store.jsx';
-import { go, fdate, fmonth, thisMonth, dueUpdates, unitMous, ROLES, uid, todayISO } from '../lib.js';
+import { go, fdate, fmonth, thisMonth, dueUpdates, unitMous, ROLES, uid, todayISO, kshs, openQueries, lastQuery, queryAge, overdueDays, ledgerToConfirm } from '../lib.js';
 import { Card, Header, Btn, Chip, Table, Two, Field, FormGrid, Actions, useForm, Note, Empty, Icon, Row, Filter } from '../ui.jsx';
 
 const HOME = { dlc: '/home', unit: '/unit-dashboard', legal: '/legal', finance: '/finance', mgmt: '/dashboard', sdaa: '/dashboard', admin: '/admin' };
@@ -79,6 +79,8 @@ export function notificationsFor(user, st, D) {
     st.reopen.filter((r) => r.unit === user.unit && r.status !== 'Pending').forEach((r) => out.push({ kind: 'reopen', tone: r.status === 'Approved' ? 'g' : 'r', text: `Your reopen request ${r.id} was ${r.status.toLowerCase()}`, to: '/my-activities', date: r.date }));
   }
   if (user.role === 'dlc' || user.role === 'admin') {
+    openQueries(st).forEach((a) => out.push({ kind: 'query', tone: queryAge(a) > overdueDays(st) ? 'r' : 'a', text: `Finance queried ${kshs(a.revenue)} on ${a.mouId} (${a.unit}): ${lastQuery(a)?.reason || ''}`, to: `/activities/${a.id}/answer`, date: lastQuery(a)?.date }));
+    ledgerToConfirm(st).forEach((e) => out.push({ kind: 'ledger', tone: 'b', text: `Finance recorded ${kshs(e.amount)} on ${e.mouId} from the ledger. Confirm which activity it is for.`, to: `/ledger/${e.id}`, date: e.date }));
     st.reopen.filter((r) => r.status === 'Pending').forEach((r) => out.push({ kind: 'reopen', tone: 'a', text: `${r.unit} asks to reopen ${r.quarter}`, to: `/reopen/${r.id}`, date: r.date }));
     st.interests.filter((i) => i.status === 'New').forEach((i) => out.push({ kind: 'interest', tone: 'b', text: `${i.unit} suggested a partner: ${i.partner}`, to: `/interest/${i.id}`, date: i.date }));
     st.comments.filter((c) => c.replies.length === 0).forEach((c) => out.push({ kind: 'comment', tone: 'b', text: `${c.author} commented on ${c.mouId}`, to: `/mou/${c.mouId}/comments`, date: c.date }));
@@ -86,7 +88,12 @@ export function notificationsFor(user, st, D) {
     D.mous.filter((x) => x.renewal && x.renewal.days < 0 && !x.renewalDecision).forEach((x) => out.push({ kind: 'renewal', tone: 'r', text: `${x.id} has expired without a renewal decision`, to: `/mou/${x.id}/do/renewal`, date: x.expiry }));
   }
   if (user.role === 'legal') D.mous.filter((x) => x.stage === 'S4' && x.status === 'Pending').forEach((x) => out.push({ kind: 'legal', tone: 'a', text: `${x.id} (${x.partner.short || x.partner.name}) is waiting for legal review`, to: `/legal/${x.id}`, date: x.stageSince }));
-  if (user.role === 'finance') st.activities.filter((a) => a.revenueStatus === 'To verify').forEach((a) => out.push({ kind: 'finance', tone: 'a', text: `Revenue to verify: ${a.title.slice(0, 60)}`, to: `/finance/${a.id}`, date: a.date }));
+  if (user.role === 'finance') {
+    st.activities.filter((a) => a.revenueStatus === 'Answered').forEach((a) => out.push({ kind: 'finance', tone: 'b', text: `${a.unit} answered your query on ${a.mouId}: ${a.title.slice(0, 50)}`, to: `/finance/${a.id}`, date: todayISO() }));
+    st.activities.filter((a) => a.revenueStatus === 'To verify').forEach((a) => out.push({ kind: 'finance', tone: 'a', text: `Revenue to verify: ${a.title.slice(0, 60)}`, to: `/finance/${a.id}`, date: a.date }));
+    (st.ledger || []).filter((e) => e.status === 'Returned').forEach((e) => out.push({ kind: 'finance', tone: 'r', text: `DLC returned ledger revenue ${kshs(e.amount)} on ${e.mouId}: ${e.dlcNote || ''}`, to: '/finance', date: e.date }));
+  }
+  if (user.role === 'unit') openQueries(st, user.unit).forEach((a) => out.push({ kind: 'query', tone: queryAge(a) > overdueDays(st) ? 'r' : 'a', text: `Finance queried ${kshs(a.revenue)} on ${a.title.slice(0, 50)}`, to: `/activities/${a.id}/answer`, date: lastQuery(a)?.date }));
   if (user.role === 'mgmt' || user.role === 'sdaa') st.comments.filter((c) => c.author === user.name && c.replies.length).forEach((c) => out.push({ kind: 'reply', tone: 'g', text: `DLC replied to your comment on ${c.mouId}`, to: `/mou/${c.mouId}/comments`, date: c.replies[c.replies.length - 1].date }));
   return out;
 }
