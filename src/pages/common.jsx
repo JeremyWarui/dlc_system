@@ -3,7 +3,8 @@ import { useStore } from '../store.jsx';
 import { go, fdate, fmonth, thisMonth, dueUpdates, unitMous, ROLES, uid, todayISO, kshs, openQueries, lastQuery, queryAge, overdueDays, ledgerToConfirm } from '../lib.js';
 import { Card, Header, Btn, Chip, Table, Two, Field, FormGrid, Actions, useForm, Note, Empty, Icon, Row, Filter } from '../ui.jsx';
 
-const HOME = { dlc: '/home', unit: '/unit-dashboard', legal: '/legal', finance: '/finance', mgmt: '/dashboard', sdaa: '/dashboard', admin: '/admin' };
+/* Every role lands on its dashboard after signing in. */
+const HOME = { dlc: '/dashboard', unit: '/unit-dashboard', legal: '/dashboard', finance: '/dashboard', mgmt: '/dashboard', sdaa: '/dashboard', admin: '/dashboard' };
 
 /* ------------------------------------------------------------ sign-in with a role picker */
 export function SignIn() {

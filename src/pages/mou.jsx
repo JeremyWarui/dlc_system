@@ -59,7 +59,7 @@ function MouHead({ m, tab }) {
   const base = `/mou/${m.id}`;
   return (
     <>
-      <Header title={m.partner.name} crumb={user.role === 'unit' ? ['My MOUs', '/home'] : ['MOU register', '/register']} sub={`${m.id} · ${m.type} · ${m.partner.scope}${m.partner.country ? ' · ' + m.partner.country : ''}`}>
+      <Header title={m.partner.name} crumb={user.role === 'unit' ? ['My desk', '/home'] : ['MOU register', '/register']} sub={`${m.id} · ${m.type} · ${m.partner.scope}${m.partner.country ? ' · ' + m.partner.country : ''}`}>
         {statusChip(m.status)}
         {can.editMou(user) && <Btn to={`${base}/do/edit`}>Edit MOU</Btn>}
         {can.updateStage(user, m) && m.status === 'Pending' && <Btn kind="p" to={`${base}/do/stage`}>Update stage</Btn>}

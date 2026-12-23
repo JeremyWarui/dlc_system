@@ -259,7 +259,7 @@ export function ReopenApprove({ params }) {
   };
   return (
     <>
-      <Header title="Reopen request" crumb={['Home', '/home']} sub={`${r.unit} · ${fdate(r.date)}`}><Chip tone={r.status === 'Pending' ? 'a' : r.status === 'Approved' ? 'g' : 'r'}>{r.status}</Chip></Header>
+      <Header title="Reopen request" crumb={['My desk', '/home']} sub={`${r.unit} · ${fdate(r.date)}`}><Chip tone={r.status === 'Pending' ? 'a' : r.status === 'Approved' ? 'g' : 'r'}>{r.status}</Chip></Header>
       <div className="split">
         <Card title="What they want to change">
           <Dl n={1} items={[['Item', `${r.target} ${r.targetId}`], ['Period', r.quarter], ['Reason', r.reason], ['Requested by', r.by]]} />
@@ -285,7 +285,7 @@ export function LegalHome() {
   const done = st.stageLog.filter((l) => l.stage === 'S4' && l.status === 'Completed').slice(-5).reverse();
   return (
     <>
-      <Header title="My plate" sub="Agreements waiting for KSG legal review. DLC can also record the legal stage for you." />
+      <Header title="My desk" sub="Agreements waiting for KSG legal review. DLC can also record the legal stage for you." />
       <Grid n={3}><Kpi label="Waiting for legal review" value={plate.length} /><Kpi label="Coming next (at drafting)" value={soon.length} /><Kpi label="Cleared recently" value={done.length} /></Grid>
       <Card title="Waiting for you">
         <Table minw={820} headers={['MOU', 'Scope', '>Days with Legal', 'Outstanding', '']} rows={plate.map((m) => [<Two t={m.partner.name} s={m.id} to={`/mou/${m.id}`} />, m.partner.scope, <b style={{ color: m.daysAtStage > 21 ? '#B42318' : undefined }}>{m.daysAtStage}</b>, m.outstanding || '—', <Btn small kind="p" to={`/legal/${m.id}`}>Review</Btn>])} empty="Nothing is waiting for legal review." />
@@ -313,7 +313,7 @@ export function LegalReview({ params }) {
   };
   return (
     <>
-      <Header title="Legal review" crumb={['My plate', '/legal']} sub={`${m.partner.name} · ${m.id} · with Legal for ${m.daysAtStage ?? '—'} days`} />
+      <Header title="Legal review" crumb={['My desk', '/legal']} sub={`${m.partner.name} · ${m.id} · with Legal for ${m.daysAtStage ?? '—'} days`} />
       <div className="split">
         <Card className="formcard">
           <StageBar stages={applicableStages(st.stages, m.partner)} current={m.stage} />
@@ -358,7 +358,7 @@ export function ContributionCheck({ params }) {
   const save = () => { update((s) => { const x = s.activities.find((y) => y.id === a.id); x.contribStatus = f.outcome; x.contribution = Number(f.amount) || 0; x.valuation = f.basis; x.contribNote = f.note; }, `DLC ${f.outcome.toLowerCase()} partner contribution on ${a.id}`, 'Contribution recorded'); go('/home'); };
   return (
     <>
-      <Header title="Check partner contribution" crumb={['Home', '/home']} sub={`${a.title} · ${m.partner.name}`} />
+      <Header title="Check partner contribution" crumb={['My desk', '/home']} sub={`${a.title} · ${m.partner.name}`} />
       <Card className="formcard">
         <FormGrid>
           <Field label="Outcome" k="outcome" type="radio" span={2} opts={[['Checked', 'Confirmed with the partner'], ['Queried', 'Needs follow-up']]} f={f} set={set} />

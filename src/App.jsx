@@ -17,19 +17,22 @@ import * as F from './pages/finance.jsx';
 /* Sidebar per role: [path, label, icon, badgeKey] */
 const NAV = {
   // entries starting with '§' are section headings
-  dlc: [['§', 'Overview'], ['/home', 'Home', 'home'], ['/dashboard', 'Dashboard', 'chart'], ['§', 'Work'], ['/updates', 'Monthly updates', 'doc', 'updates'], ['/interest', 'Partnership interest', 'spark', 'interest'], ['/comments', 'Comments', 'chat', 'comments'], ['/stages', 'Stage tracker', 'steps'], ['/revenue-queries', 'Finance queries', 'coins', 'queries'], ['§', 'Records'], ['/register', 'MOU register', 'list'], ['/partners', 'Partners', 'users'], ['/activities', 'Activities', 'plus'], ['§', 'Reporting'], ['/reports', 'Reports', 'file'], ['/indicators', 'Indicators', 'target']],
-  unit: [['/unit-dashboard', 'Dashboard', 'chart'], ['/home', 'My MOUs', 'list'], ['/updates/new', 'Monthly update', 'doc', 'due'], ['/activities/new', 'Log an activity', 'plus'], ['/my-activities', 'My activities', 'check'], ['/revenue-queries', 'Finance queries', 'coins', 'queries'], ['/my-documents', 'Documents', 'file'], ['/comments', 'Comments from DLC', 'chat'], ['/suggest', 'Suggest a partner', 'spark'], ['/reports/unit', 'Unit report', 'print']],
-  legal: [['/legal', 'My plate', 'home', 'legal'], ['/dashboard', 'Dashboard', 'chart'], ['/register', 'MOU register', 'list'], ['/partners', 'Partners', 'users']],
-  finance: [['/finance', 'Revenue to verify', 'coins', 'finance'], ['/finance/verified', 'Verified revenue', 'target'], ['/dashboard', 'Dashboard', 'chart'], ['/register', 'MOU register', 'list'], ['/reports', 'Reports', 'file']],
+  dlc: [['§', 'Overview'], ['/dashboard', 'Dashboard', 'chart'], ['/home', 'My desk', 'home'], ['§', 'Work'], ['/updates', 'Monthly updates', 'doc', 'updates'], ['/interest', 'Partnership interest', 'spark', 'interest'], ['/comments', 'Comments', 'chat', 'comments'], ['/stages', 'Stage tracker', 'steps'], ['/revenue-queries', 'Finance queries', 'coins', 'queries'], ['§', 'Records'], ['/register', 'MOU register', 'list'], ['/partners', 'Partners', 'users'], ['/activities', 'Activities', 'plus'], ['§', 'Reporting'], ['/reports', 'Reports', 'file'], ['/indicators', 'Indicators', 'target']],
+  unit: [['/unit-dashboard', 'Dashboard', 'chart'], ['/home', 'My desk', 'home'], ['/updates/new', 'Monthly update', 'doc', 'due'], ['/activities/new', 'Log an activity', 'plus'], ['/my-activities', 'My activities', 'check'], ['/revenue-queries', 'Finance queries', 'coins', 'queries'], ['/my-documents', 'Documents', 'file'], ['/comments', 'Comments from DLC', 'chat'], ['/suggest', 'Suggest a partner', 'spark'], ['/reports/unit', 'Unit report', 'print']],
+  legal: [['/dashboard', 'Dashboard', 'chart'], ['/legal', 'My desk', 'home', 'legal'], ['/register', 'MOU register', 'list'], ['/partners', 'Partners', 'users']],
+  finance: [['/dashboard', 'Dashboard', 'chart'], ['/finance', 'My desk', 'home', 'finance'], ['/finance/verified', 'Verified revenue', 'target'], ['/register', 'MOU register', 'list'], ['/reports', 'Reports', 'file']],
   mgmt: [['/dashboard', 'Dashboard', 'chart'], ['/register', 'MOU register', 'list'], ['/partners', 'Partners', 'users'], ['/reports', 'Reports', 'file'], ['/indicators', 'Indicators', 'target'], ['/comments', 'My comments', 'chat']],
-  admin: [['§', 'Set-up'], ['/admin', 'Year set-up', 'home'], ['/admin/users', 'Users and roles', 'users'], ['/admin/units', 'Units and campuses', 'globe'], ['/admin/lists', 'Lists and categories', 'list'], ['/admin/stages', 'Stages', 'steps'], ['/admin/targets', 'Indicator targets', 'target'], ['§', 'Records'], ['/admin/audit', 'Audit trail', 'clock'], ['/register', 'MOU register', 'doc'], ['/dashboard', 'Dashboard', 'chart']],
+  admin: [['/dashboard', 'Dashboard', 'chart'], ['§', 'Set-up'], ['/admin', 'Year set-up', 'home'], ['/admin/users', 'Users and roles', 'users'], ['/admin/units', 'Units and campuses', 'globe'], ['/admin/lists', 'Lists and categories', 'list'], ['/admin/stages', 'Stages', 'steps'], ['/admin/targets', 'Indicator targets', 'target'], ['§', 'Records'], ['/admin/audit', 'Audit trail', 'clock'], ['/register', 'MOU register', 'doc']],
 };
 NAV.sdaa = NAV.mgmt;
-export const HOME = { dlc: '/home', unit: '/unit-dashboard', legal: '/legal', finance: '/finance', mgmt: '/dashboard', sdaa: '/dashboard', admin: '/admin' };
+/* Where each role lands after signing in: the dashboard first. */
+export const HOME = { dlc: '/dashboard', unit: '/unit-dashboard', legal: '/dashboard', finance: '/dashboard', mgmt: '/dashboard', sdaa: '/dashboard', admin: '/dashboard' };
+/* Each role's desk: the work waiting for them. */
+const DESK = { legal: '/legal', finance: '/finance', mgmt: '/dashboard', sdaa: '/dashboard', admin: '/admin' };
 
 /* Every page. roles: who may open it (omit = everyone signed in). */
 const ROUTES = [
-  ['/home', ({ user }) => (user.role === 'unit' ? <U.UnitHome /> : user.role === 'dlc' ? <W.DLCHome /> : <Redirect to={HOME[user.role]} />)],
+  ['/home', ({ user }) => (user.role === 'unit' ? <U.UnitHome /> : user.role === 'dlc' ? <W.DLCHome /> : <Redirect to={DESK[user.role]} />)],
   ['/dashboard', R.Dashboard],
   ['/register', M.Register],
   ['/stages', M.StageTracker, ['dlc', 'admin', 'legal']],
