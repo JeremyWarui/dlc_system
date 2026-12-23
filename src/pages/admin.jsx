@@ -68,7 +68,7 @@ const ROLE_HELP = {
   legal: 'Sees what is waiting for legal review and can view the portfolio, partners and MOUs.',
   finance: 'Verifies revenue (A-I-A) reported on activities.',
   mgmt: 'Sees the dashboard and reports; comments on MOUs.',
-  sdaa: 'Receives the quarterly and SDAA reports; sees what the DG sees and can comment.',
+  sdaa: 'Receives the quarterly and consolidated reports; sees what the DG sees and can comment.',
   admin: 'Sets up the year, users, units, lists, stages and targets.',
 };
 export function InviteUser() {

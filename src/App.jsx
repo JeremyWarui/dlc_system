@@ -73,6 +73,7 @@ const ROUTES = [
   ['/reports', R.Reports, ['dlc', 'admin', 'finance', 'mgmt', 'sdaa']],
   ['/reports/monthly', R.MonthlyReport],
   ['/reports/quarterly', R.QuarterlyReport],
+  ['/reports/consolidated', R.SDAAReport],
   ['/reports/sdaa', R.SDAAReport],
   ['/reports/dashboard', R.DashboardReport],
   ['/reports/unit', R.UnitReport],

@@ -167,7 +167,7 @@ export function Reports() {
   const items = [
     ['Monthly report', 'DLC commentary plus every unit’s update for the month.', '/reports/monthly', 'DLC'],
     ['Quarterly report', 'Consolidates the three monthly reports; choose Full year for the annual report.', '/reports/quarterly', 'DG and management'],
-    ['SDAA status report', 'Status of every agreement by scope, in the SDAA format.', '/reports/sdaa', 'SDAA'],
+    ['Consolidated report', 'Every agreement in one report: status, progress, challenges and next action, by scope.', '/reports/consolidated', 'DG, SDAA and management'],
     ['Dashboard report', 'The dashboard on two printable pages.', '/reports/dashboard', 'Management'],
     ['MOU report', 'One agreement in full: facts, activities, progress and challenges.', '/reports/mou/MOU-26-012', 'Partner meetings'],
     ['Unit report', 'One implementing unit’s MOUs, activities and updates.', '/reports/unit', 'Heads of units'],
@@ -254,8 +254,8 @@ export function SDAAReport() {
   const { st, D } = F;
   const latest = (id) => st.updates.filter((u) => u.mouId === id && u.status === 'Submitted').sort((a, b) => b.month.localeCompare(a.month))[0];
   return (
-    <ReportPage title="SDAA status report">
-      <Letterhead title="Status of partnership agreements" period={`Report to SDAA · ${fdate(todayISO())}`} />
+    <ReportPage title="Consolidated report">
+      <Letterhead title="Consolidated report on partnership agreements" period={`As at ${fdate(todayISO())}`} />
       <Sec n={1}>Overview</Sec>
       <p className="m0">{D.counts.total} agreements with {D.counts.partners} partners in {D.counts.countries} countries: {SCOPES.map((s) => `${D.mous.filter((m) => m.partner.scope === s).length} ${s}`).join(', ')}.</p>
       <Sec n={2}>Status by scope</Sec>
