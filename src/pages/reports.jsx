@@ -102,7 +102,7 @@ export function Dashboard() {
   return (
     <>
       <Header title="Partnerships dashboard" sub={`Portfolio as at ${fdate(todayISO())} · ${st.settings.fy}`}>
-        <Btn to="/reports/dashboard" icon="print">Dashboard report</Btn>
+        <Btn to="/reports/dashboard" icon="print">Print dashboard</Btn>
         {(user.role === 'mgmt' || user.role === 'sdaa') && <Btn kind="p" to="/comments/new" icon="chat">Comment on an MOU</Btn>}
         {user.role === 'dlc' && <Btn kind="p" to="/reports">Generate report</Btn>}
       </Header>
@@ -168,15 +168,12 @@ export function Reports() {
     ['Monthly report', 'DLC commentary plus every unit’s update for the month.', '/reports/monthly', 'DLC'],
     ['Quarterly report', 'Consolidates the three monthly reports; choose Full year for the annual report.', '/reports/quarterly', 'DG and management'],
     ['Consolidated report', 'Every agreement in one report: status, progress, challenges and next action, by scope.', '/reports/consolidated', 'DG, SDAA and management'],
-    ['Dashboard report', 'The dashboard on two printable pages.', '/reports/dashboard', 'Management'],
     ['MOU report', 'One agreement in full: facts, activities, progress and challenges.', '/reports/mou/MOU-26-012', 'Partner meetings'],
-    ['Unit report', 'One implementing unit’s MOUs, activities and updates.', '/reports/unit', 'Heads of units'],
-    ['Indicators', 'Corporate workplan targets and portfolio health indicators.', '/indicators', 'SDAA and management'],
   ];
   return (
     <>
       <Header title="Reports" sub="Built from the data as it stands. No approval step: print or save as PDF; signature lines appear on the printout." />
-      <Grid n={3}>{items.map(([t, s, to, who]) => <a key={t} href={'#' + to} className="card card-link"><div className="card-h"><h2 className="h2">{t}</h2><Chip tone="n">{who}</Chip></div><span className="mut flex1">{s}</span><span className="card-go">Open report <span aria-hidden="true">→</span></span></a>)}</Grid>
+      <Grid n={2}>{items.map(([t, s, to, who]) => <a key={t} href={'#' + to} className="card card-link"><div className="card-h"><h2 className="h2">{t}</h2><Chip tone="n">{who}</Chip></div><span className="mut flex1">{s}</span><span className="card-go">Open report <span aria-hidden="true">→</span></span></a>)}</Grid>
     </>
   );
 }

@@ -332,7 +332,7 @@ export function UnitDashboard() {
   const hs = {}; mine.forEach((m) => { hs[m.health.label] = (hs[m.health.label] || 0) + 1; });
   return (
     <>
-      <Header title="Unit dashboard" sub={`${user.unit} · its MOUs only`}><Btn to="/reports/unit" icon="print">Unit report</Btn></Header>
+      <Header title="Unit dashboard" sub={`${user.unit} · its MOUs only`}><Btn to="/reports/unit" icon="print">Print unit summary</Btn></Header>
       <KpiBand items={[[mine.length, 'MOUs', null, '/home', `${mine.filter((m) => m.status === 'Active').length} active`], [acts.length, 'Activities', null, '/my-activities'], [num(acts.reduce((t, a) => t + a.extN, 0)), 'External participants'], ['Kshs ' + short(acts.reduce((t, a) => t + a.revenue, 0)), 'Revenue'], [ups.filter((u) => u.status === 'Submitted').length, 'Updates submitted']]} />
       <Grid n={2}>
         <Card title="Health of my MOUs"><Donut parts={Object.entries(hs).sort((a, b) => HEALTH_ORDER.indexOf(a[0]) - HEALTH_ORDER.indexOf(b[0])).map(([k, v]) => [k, v, HEALTH_COLOR[k] || '#98A2B3'])} center={mine.length} sub="MOUs" /></Card>
